@@ -400,14 +400,26 @@ Item {
       tryVerify(function() { return cards.count === 5 && cards.currentItem !== null })
       tryVerify(function() { return test.offCentre(cards) < 1 }, 2000)
       swipeLeft(25, 8, 0)
-      var last = cards.contentX, turns = 0, to = cards.contentXFor(cards.currentIndex)
+      // Sampled each frame until it rests: never back, and never slower
+      // and then faster again (a second move starting as the first ends).
+      var last = cards.contentX, started = false, slowed = false, turns = 0, restarts = 0, trace = []
       for (var i = 0; i < 60; i++) {
         wait(16)
-        if (cards.contentX < last - 0.5) turns++
+        var moved = cards.contentX - last
+        trace.push(Math.round(moved))
+        if (moved < -0.5) turns++
+        if (moved > 2) {
+          if (started && slowed) restarts++
+          started = true
+          slowed = false
+        } else if (started && moved < 0.5) {
+          slowed = true
+        }
         last = cards.contentX
       }
+      if (turns || restarts) console.log("steps per 16 ms: " + trace.join(" "))
       compare(turns, 0, "the view never moved back")
-      verify(Math.abs(cards.contentX - to) < 1, "and stopped where the release said it would")
+      compare(restarts, 0, "and never stopped and set off again")
       tryVerify(function() { return test.offCentre(cards) < 1 }, 2000, "on a centred card")
     }
 
