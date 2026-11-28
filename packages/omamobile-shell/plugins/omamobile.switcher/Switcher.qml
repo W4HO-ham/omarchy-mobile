@@ -10,9 +10,10 @@ import qs.Ui
 import "Readable.js" as Readable
 import "SwitcherModel.js" as SwitcherModel
 
-// Recent apps, after Android: every open window as a card with a live
-// preview. Swipe sideways through them, tap one to switch to it, flick it up
-// to close it. Home shows the home screen (an empty workspace) and leaves the
+// Recent apps, after Android: every open window as a card with a picture
+// of it, taken as the view opens. Swipe sideways through them (the view
+// glides to a centred card), tap one to switch to it, flick it up to close
+// it. Home shows the home screen (an empty workspace) and leaves the
 // apps open. Summoned by swiping up on the dock (omamobile.launcher).
 //
 // Every app has a screen (workspace) of its own (omamobile-launch). Hold a
