@@ -122,8 +122,8 @@ test("pages split by eight and keep one empty page for an empty layout", () => {
 
 test("the Mobile data icon is the bar's cellular symbols and no other: empty bars with no modem or no signal, else filled bars", () => {
   const S = require(path.join(__dirname, "../plugins/omamobile.bar/StatusModel.js"))
-  // The owner's rule (2026-11-27): no crossed-out or other cellular symbol
-  // without his say-so. Data off has none of its own: the tile's off state says it.
+  // No crossed-out or other cellular symbol: data off has none of its own,
+  // the tile's off state says it.
   const empty = "cell-bars:0"   // four bars, none filled (omamobile.bar/CellBars.qml draws them)
   const allowed = [empty, "cell-bars:1", "cell-bars:2", "cell-bars:3", "cell-bars:4"]
   assert.strictEqual(M.dataIcon(false, false, "80"), empty, "no modem")

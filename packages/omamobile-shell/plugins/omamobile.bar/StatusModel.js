@@ -36,12 +36,15 @@ function networkIcon(kind, strength) {
   return "󰤮"
 }
 
-// The cellular symbols are these three kinds and no others (the owner's rule,
-// 2026-11-27; any new one needs his explicit say-so first): four bars with
+// The cellular symbols are these three kinds and no others: four bars with
 // none filled for no signal, four bars with one to four filled for a signal,
-// and the airplane for cellular turned off. Four bars is the standard, and
-// the icon font has no four-bar set, so the bars are drawn (CellBars.qml):
-// an icon string "cell-bars:N" stands for them wherever a glyph would go.
+// and the airplane for cellular turned off. Four bars is what phones show,
+// so the strength reads at a glance, and one family of symbols keeps the
+// bar, the card, the tile and the Mobile network page from disagreeing;
+// what else is the matter (no SIM, searching, data off) is said in words,
+// where there is room for words. The icon font has no four-bar set, so the
+// bars are drawn (CellBars.qml): an icon string "cell-bars:N" stands for
+// them wherever a glyph would go.
 var CELL_OFF = 0xF001D
 var CELL_BARS = "cell-bars:"
 

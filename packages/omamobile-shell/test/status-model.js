@@ -10,9 +10,9 @@ const cp = (c) => String.fromCodePoint(c)
 assert.strictEqual(M.cellGlyph(null), "", "no watcher, no icon")
 assert.strictEqual(M.cellGlyph(M.parseCell('{"modem":false,"state":"none"}')), "", "no modem, no icon")
 const c = (o) => Object.assign({ modem: true, state: "registered", strength: -1, tech: "LTE", roaming: false }, o)
-// The owner's rule (2026-11-27): four bars (none to four filled, drawn by
-// CellBars.qml from "cell-bars:N") and the airplane are the only cellular
-// symbols; any other needs his say-so.
+// Four bars (none to four filled, drawn by CellBars.qml from
+// "cell-bars:N") and the airplane are the only cellular symbols: trouble
+// with the SIM is empty bars, and the words say which.
 assert.strictEqual(M.cellGlyph(c({ state: "no-sim" })), "cell-bars:0", "SIM trouble: four empty bars, the words say which")
 assert.strictEqual(M.cellGlyph(c({ state: "locked" })), "cell-bars:0")
 assert.strictEqual(M.cellGlyph(c({ state: "failed" })), "cell-bars:0")
