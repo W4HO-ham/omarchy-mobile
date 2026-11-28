@@ -324,13 +324,77 @@ Item {
 
       orientation: ListView.Horizontal
       spacing: Style.space(18)
-      snapMode: ListView.SnapToItem
-      highlightRangeMode: ListView.StrictlyEnforceRange
-      preferredHighlightBegin: (width - cardWidth) / 2
-      preferredHighlightEnd: (width + cardWidth) / 2
+      // Room either side, so the first and the last card can sit centred.
+      leftMargin: Math.max(0, (width - cardWidth) / 2)
+      rightMargin: leftMargin
       boundsBehavior: Flickable.StopAtBounds
-      highlightMoveDuration: 180
+      // The view never moves by itself: the finger moves it, and glide()
+      // takes it to a centred card when the finger lets go.
+      highlightFollowsCurrentItem: false
       model: root.windows
+
+      // One move from the finger's release to a centred card. The list's own
+      // flick coasted to a stop and then slid the nearest card to the centre
+      // in a second, separate move (SnapToItem in a strictly enforced
+      // range), and the join between the two showed as a hitch. Here the
+      // card the throw would reach is chosen at the release, and one
+      // ease-out starting at the finger's speed carries the view there.
+      readonly property real pitch: cardWidth + spacing
+      // How far a throw carries, in seconds of its speed at the release.
+      readonly property real carry: 0.18
+      function contentXFor(index) { return index * pitch - leftMargin + originX }
+      function glide(velocity) {
+        if (count === 0) return
+        var here = (contentX - originX + leftMargin) / pitch
+        var i = Math.max(0, Math.min(count - 1, Math.round(here + velocity * carry / pitch)))
+        var to = contentXFor(i)
+        var distance = to - contentX
+        // An ease-out cubic starts at three times its mean speed: this
+        // length starts it at the finger's own speed, within limits.
+        var ms = Math.abs(velocity) > 1 && distance * velocity > 0 ? 3000 * Math.abs(distance / velocity) : 260
+        settle.duration = Math.max(180, Math.min(460, Math.round(ms)))
+        settle.to = to
+        currentIndex = i
+        keep()
+        settle.restart()
+      }
+      NumberAnimation {
+        id: settle
+        target: cards
+        property: "contentX"
+        easing.type: Easing.OutCubic
+      }
+      // The finger's speed as it lets go: over the drag's last moves, at
+      // most 90 ms of them. (The list's own horizontalVelocity read anything
+      // from 1300 to 3600 px/s for the same 1560 px/s drag.) A finger that
+      // rested before lifting threw nothing.
+      property var trail: []
+      onContentXChanged: {
+        if (!dragging) return
+        var now = Date.now()
+        trail.push([now, contentX])
+        while (trail.length > 2 && now - trail[0][0] > 90) trail.shift()
+      }
+      function throwSpeed() {
+        if (trail.length < 2) return 0
+        var first = trail[0], last = trail[trail.length - 1]
+        var seconds = (last[0] - first[0]) / 1000
+        if (seconds < 0.012 || Date.now() - last[0] > 80) return 0
+        return (last[1] - first[1]) / seconds
+      }
+      // The list's own flick is off: it starts after dragging ends, and
+      // would move the view against the glide.
+      maximumFlickVelocity: 0
+      onFlickStarted: cancelFlick()
+      onDraggingChanged: {
+        if (dragging) { settle.stop(); trail = []; return }
+        glide(throwSpeed())
+      }
+      // A finger put down on a moving list stops it there.
+      TapHandler {
+        gesturePolicy: TapHandler.DragThreshold
+        onPressedChanged: if (pressed) settle.stop()
+      }
 
       // A card is always centred, its neighbours peeking in at the sides: a
       // swipe ends on the nearest card (SnapToItem in the strictly enforced
@@ -342,6 +406,7 @@ Item {
       function centreOn(index) {
         if (count === 0) return
         var i = Math.max(0, Math.min(count - 1, index))
+        settle.stop()
         currentIndex = i
         positionViewAtIndex(i, ListView.Center)
         keep()
@@ -362,7 +427,6 @@ Item {
         var i = keptWindow ? root.windows.indexOf(keptWindow) : -1
         centreOn(i >= 0 ? i : keptIndex)
       }
-      onMovementEnded: keep()
       onWidthChanged: Qt.callLater(cards.restore)
       onCountChanged: Qt.callLater(cards.restore)
       onModelChanged: Qt.callLater(cards.restore)
