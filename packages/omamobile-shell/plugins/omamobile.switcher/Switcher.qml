@@ -331,6 +331,10 @@ Item {
       // The view never moves by itself: the finger moves it, and glide()
       // takes it to a centred card when the finger lets go.
       highlightFollowsCurrentItem: false
+      // Every card is made, and its picture taken, as the view opens: a
+      // card first made as it slid into view took its picture mid-glide,
+      // which showed as a stutter at the end of a swipe.
+      cacheBuffer: Math.round(pitch * 12)
       model: root.windows
 
       // One move from the finger's release to a centred card. The list's own
@@ -487,7 +491,11 @@ Item {
             // shell's next request was a protocol error, which took the whole
             // shell down (it restarted, home screen and all).
             captureSource: root.opened && !root.closingAll && !card.closing ? slot.modelData : null
-            live: true
+            // A still picture, taken as recent apps open: a live copy of
+            // every window made the cards stutter under the finger (the
+            // compositor redraws each window for each frame of the copy),
+            // and iOS's and Android's cards are stills too.
+            live: false
           }
 
           // Tap to switch; hold for "Show with…" and "Move to its own screen".
