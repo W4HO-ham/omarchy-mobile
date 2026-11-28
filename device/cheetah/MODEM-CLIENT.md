@@ -45,7 +45,7 @@ Two packages:
 | `calls.py`, `inbox.py` | ported | IMS dial/ring/status layouts; received SMS written and fsynced before the ACK |
 | `voice_audio.py` | ported, card lookup ours | AoC call routes: PCM 4 playback (EP5), PCM 11 capture (EP4), `TDM_0_RX Mixer EP5`, `EP4 TX Mixer INTERNAL_MIC_TX`, mic gain 130 cB + 6 dB; every changed control restored at the end of the call |
 | `service.py` | ported (app service), access and status ours | The daemon: one IPC0 owner for start-up, SMS and calls; the socket API (section 2); `state.json` |
-| `data_network.py` | ported, resolved support ours | rmnet0's /32, metric-700 default route behind Wi-Fi, carrier DNS only while cellular is the only way out, dead-bearer detection |
+| `data_network.py` | ported, resolved support ours | rmnet0's /32, metric-700 default route behind Wi-Fi, carrier DNS only while cellular is the only way out and no DNS provider is chosen in Omarchy's DNS setting (with one chosen, lookups on cellular go to it alone, as on Wi-Fi; a carrier that blocks other DNS servers then leaves name lookups failing on cellular until the owner sets DNS back to DHCP there), dead-bearer detection |
 | `at.py` | ported (fixed commands only) | `AT+CFUN=0/1` on `/dev/umts_router` for radio power during start-up (SIT radio state and AT CFUN were seen to disagree; the working sequence used AT) |
 | `cp.py`, `paths.py` | ours | CP state ioctl; the one power-off path; paths and config |
 
