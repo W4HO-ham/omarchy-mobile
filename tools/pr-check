@@ -3,9 +3,10 @@
 # The policy checks a pull request must pass (AGENTS.md section 1, and
 # CONTRIBUTING.md section 6), on the commits between BASE and HEAD:
 #
-#   - no identifiers in added lines: MAC and Bluetooth addresses (locally
-#     administered ones, like 02:..., are allowed: they're made up), a
-#     `getprop` dump, a serial number assignment, an IMEI;
+#   - no identifiers in added lines or commit messages: MAC and Bluetooth
+#     addresses (locally administered ones, like 02:..., are allowed:
+#     they're made up), a `getprop` dump, a serial number assignment, an
+#     IMEI;
 #   - no vendor blobs: firmware, partition images, archives, compiled
 #     modules and libraries, APKs;
 #   - no Signed-off-by from an AI agent (the human signs off; a
@@ -51,8 +52,9 @@ fi
 
 # ---------------------------------------------------------------- identifiers
 # Added lines of every commit in the range (and lines newly introduced by any
-# merge commit relative to all its parents), with the commit and file each
-# came from; this file's own patterns are skipped.
+# merge commit relative to all its parents), plus the message of every commit
+# in the range, with the commit and file (or "(commit message)") each came
+# from; this file's own patterns are skipped.
 added=$(git -c core.quotePath=false -c log.showRoot=true log --full-history --cc --no-color --no-ext-diff --no-textconv \
   --src-prefix=a/ --dst-prefix=b/ --unified=0 --format='%x1f%h %P' "$range" \
   -- . ':(exclude)tools/pr-check' ':(exclude)tests/pr-check' \
@@ -72,6 +74,12 @@ added=$(git -c core.quotePath=false -c log.showRoot=true log --full-history --cc
       print sha " " f ": " substr($0, np + 1)
     }
   ')
+msgs=$(git log --encoding=UTF-8 --format='%x1f%h%n%w(0,1,1)%B' "$range" \
+  | awk '
+    /^\037/ { sha = substr($0, 2); next }
+    sha != "" && /^ / && $0 != " " { print sha " (commit message): " substr($0, 2) }
+  ')
+[[ -z $msgs ]] || added+=${added:+$'\n'}$msgs
 
 # A MAC is six octets joined all by colons or all by hyphens, in any case,
 # with no hex digit or further octet on either side; a label before it
@@ -118,8 +126,37 @@ dumps=$(grep -E '\[(ro|persist|vendor|sys)\.[a-z0-9_.]+\]: \[' <<<"$added" || tr
 [[ -z $dumps ]] && pass "no getprop dumps" || fail "getprop output (quote single facts, never a dump):
 $(sed 's/^/    /' <<<"$dumps" | sed -n '1,5p')"
 
-serials=$(grep -iE '(serialno|ro\.serialno|androidboot\.serialno|serial[ _-]?(number)?)[[:space:]]*[:=][[:space:]]*["'\'']?[0-9A-Z]{8,}' <<<"$added" \
-  | grep -viE '<serial>|SERIAL_PLACEHOLDER|FAKE[0-9A-Z]*|\$\{?[a-z_]+' || true)
+# grep in the caller's locale picks serial assignments and flags lines
+# with no exempt term (<serial>, SERIAL_PLACEHOLDER, FAKE..., $var,
+# ${var}) as before. On base-exempted lines, awk (C locale, ASCII white
+# space) strips "<sha> <path>: " (a path holding ": " leaves its tail in
+# the text, stricter only), reads each assignment in the added text, and
+# fails the line when any value is not itself exempt. A value ends before
+# ASCII white space, quote, ;, ,, =, :, { or } (keeping ${ whole). No
+# interval expressions or POSIX classes in awk: every awk parses it.
+hits=$(grep -iE '(serialno|ro\.serialno|androidboot\.serialno|serial[ _-]?(number)?)[[:space:]]*[:=][[:space:]]*["'\'']?[0-9A-Z]{8,}' <<<"$added" || true)
+serial_ex='<serial>|SERIAL_PLACEHOLDER|FAKE[0-9A-Z]*|\$\{?[a-z_]+'
+serials=""
+if [[ -n $hits ]]; then
+  serials=$(
+    grep -viE "$serial_ex" <<<"$hits" || true
+    { grep -iE "$serial_ex" <<<"$hits" || true; } | LC_ALL=C awk 'BEGIN {
+        a = "[0-9a-z]"; s8 = a; for (i = 1; i < 8; i++) s8 = s8 a
+        pfx = "(serialno|ro\\.serialno|androidboot\\.serialno|serial[ _-]?(number)?)[ \t\r\f\v]*[:=][ \t\r\f\v]*[\"\047]?"
+        re = pfx s8 "([^ \t\r\f\v\"\047;,=:{}]|[$][{])*"
+        exempt = "<serial>|serial_placeholder|fake[0-9a-z]*|[$][{]?[a-z_]+"
+      }
+      {
+        line = tolower($0)
+        sub(/^[^ ]* /, "", line); i = index(line, ": "); if (i) line = substr(line, i + 2)
+        while (match(line, re)) {
+          v = substr(line, RSTART, RLENGTH); sub("^" pfx, "", v)
+          line = substr(line, RSTART + RLENGTH - length(v))
+          if (v !~ exempt) { print; next }
+        }
+      }'
+  )
+fi
 [[ -z $serials ]] && pass "no serial numbers" || fail "serial numbers (use <SERIAL>):
 $(sed 's/^/    /' <<<"$serials" | sed -n '1,5p')"
 
