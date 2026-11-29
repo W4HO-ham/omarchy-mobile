@@ -206,6 +206,9 @@ case $DEVICE in
 esac
 profile_lists "$PROFILE"
 [[ -n $OUT ]] || OUT="./out/vendor-chroot-$PROFILE"
+# Copy replaces $OUT/root and writes $OUT/MANIFEST, so OUT=/ would remove /root
+source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/lib/out-dir.sh" || die "can't load lib/out-dir.sh"
+resolve_out_dir - "$OUT" "-o '$OUT' resolves to /: would remove /root" || exit 1
 SRC=$(readlink -f "$1")
 [[ -f "$SRC" ]] || die "no such file: $1"
 
